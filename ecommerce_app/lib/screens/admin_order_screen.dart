@@ -12,25 +12,37 @@ class AdminOrderScreen extends StatefulWidget {
 class _AdminOrderScreenState extends State<AdminOrderScreen> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  Future<void> _updateOrderStatus(String orderId, String newStatus) async {
+  Future<void> _updateOrderStatus(String orderId, String newStatus, String userId) async {
     try {
       await _firestore.collection('orders').doc(orderId).update({
         'status': newStatus,
       });
+
+      await _firestore.collection('notifications').add({
+        'userId': userId,
+        'title': 'Order Status Updated',
+        'body': 'Your order ($orderId) has been updated to \"$newStatus\".',
+        'orderId': orderId,
+        'createdAt': FieldValue.serverTimestamp(),
+        'isRead': false,
+      });
+
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Order status updated!')),
       );
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to update status: $e')),
       );
     }
   }
 
-  void _showStatusDialog(String orderId, String currentStatus) {
+  void _showStatusDialog(String orderId, String currentStatus, String userId) {
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         const statuses = [
           'Pending',
           'Processing',
@@ -48,15 +60,15 @@ class _AdminOrderScreenState extends State<AdminOrderScreen> {
                 title: Text(status),
                 trailing: currentStatus == status ? const Icon(Icons.check) : null,
                 onTap: () {
-                  _updateOrderStatus(orderId, status);
-                  Navigator.of(context).pop();
+                  _updateOrderStatus(orderId, status, userId);
+                  Navigator.of(dialogContext).pop();
                 },
               );
             }).toList(),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(dialogContext).pop(),
               child: const Text('Close'),
             )
           ],
@@ -96,10 +108,11 @@ class _AdminOrderScreenState extends State<AdminOrderScreen> {
               final orderData = order.data() as Map<String, dynamic>;
 
               final Timestamp timestamp = orderData['createdAt'];
-              final String formattedDate = DateFormat('MM/dd/yyyy hh:mm a')
-                  .format(timestamp.toDate());
+              final String formattedDate =
+                  DateFormat('MM/dd/yyyy hh:mm a').format(timestamp.toDate());
 
               final String status = orderData['status'];
+              final String userId = orderData['userId'] ?? 'Unknown User';
 
               return Card(
                 margin: const EdgeInsets.all(8.0),
@@ -110,13 +123,15 @@ class _AdminOrderScreenState extends State<AdminOrderScreen> {
                         fontWeight: FontWeight.bold, fontSize: 12),
                   ),
                   subtitle: Text(
-                      'User: ${orderData['userId']}\nTotal: ₱${(orderData['totalPrice']).toStringAsFixed(2)} | Date: $formattedDate'),
+                      'User: $userId\nTotal: ₱${(orderData['totalPrice']).toStringAsFixed(2)} | Date: $formattedDate'),
                   isThreeLine: true,
                   trailing: Chip(
                     label: Text(
                       status,
                       style: const TextStyle(
-                          color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold),
                     ),
                     backgroundColor: status == 'Pending'
                         ? Colors.orange
@@ -129,7 +144,7 @@ class _AdminOrderScreenState extends State<AdminOrderScreen> {
                                     : Colors.red,
                   ),
                   onTap: () {
-                    _showStatusDialog(order.id, status);
+                    _showStatusDialog(order.id, status, userId);
                   },
                 ),
               );

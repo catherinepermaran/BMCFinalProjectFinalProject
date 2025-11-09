@@ -1,6 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:ecommerce_app/screens/admin_chat_list_screen.dart';
 import 'package:ecommerce_app/screens/admin_order_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AdminPanelScreen extends StatefulWidget {
   const AdminPanelScreen({super.key});
@@ -47,6 +48,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         'createdAt': FieldValue.serverTimestamp(),
       });
 
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Product uploaded successfully!')),
       );
@@ -57,6 +59,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       _priceController.clear();
       _imageUrlController.clear();
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to upload product: $e')),
       );
@@ -84,15 +87,22 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
               ElevatedButton.icon(
                 icon: const Icon(Icons.list_alt),
                 label: const Text('Manage All Orders'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.indigo,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  textStyle: const TextStyle(fontSize: 16),
-                ),
                 onPressed: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (context) => const AdminOrderScreen(),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.chat_bubble_outline),
+                label: const Text('View User Chats'),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => const AdminChatListScreen(),
                     ),
                   );
                 },
@@ -154,9 +164,6 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
                       onPressed: _isLoading ? null : _uploadProduct,
                       child: _isLoading
                           ? const CircularProgressIndicator()
